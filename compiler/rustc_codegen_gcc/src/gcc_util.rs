@@ -243,10 +243,18 @@ pub fn target_cpu(sess: &EarlySession) -> Cow<'_, str> {
     }
 }
 
+pub(crate) fn default_target_options(arch: &str) -> &'static [&'static str] {
+    match arch {
+        "x86" | "x86_64" => &["-masm=intel"],
+        "alpha" => &["-mieee"],
+        _ => &[],
+    }
+}
+
 pub fn new_context<'gcc>(sess: &Session) -> Context<'gcc> {
     let context = Context::default();
-    if matches!(sess.target.arch, Arch::X86 | Arch::X86_64) {
-        context.add_command_line_option("-masm=intel");
+    for &option in default_target_options(sess.target.arch.desc()) {
+        context.add_command_line_option(option);
     }
     #[cfg(feature = "master")]
     {

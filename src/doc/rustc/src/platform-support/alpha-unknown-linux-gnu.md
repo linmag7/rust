@@ -27,9 +27,8 @@ the [denormal operand fix] and the [floating-point exception status fix] backpor
 [denormal operand fix]: https://git.kernel.org/linus/49672d026cc4773608e1222b69b29fd70f41336b
 [floating-point exception status fix]: https://git.kernel.org/linus/bcfe3187412e342b4619efb92c945f073855ebc0
 
-Compile C code that relies on IEEE subnormal, NaN or infinity
-behavior with `-mieee` as well. Linking with Rust does not change how GCC
-compiled floating-point operations in a C object.
+Rust code is compiled with `-mieee` automatically. C code that relies on IEEE
+subnormal, NaN or infinity behavior needs `-mieee` too.
 
 The object format is 64-bit ELF. `extern "C"` uses the Alpha Linux C ABI,
 derived from the [Tru64 UNIX Calling Standard for Alpha Systems][calling-standard].
@@ -67,7 +66,6 @@ libgccjit-libs-dir = "/path/to/jit"
 cc = "alpha-unknown-linux-gnu-gcc"
 ar = "alpha-unknown-linux-gnu-ar"
 linker = "alpha-unknown-linux-gnu-gcc"
-rustflags = ["-Cllvm-args=-mieee"]
 ```
 
 From the Rust checkout, build the host compiler, then the Alpha libraries:
@@ -97,7 +95,7 @@ Use the stage-1 compiler to emit an object that an Alpha C program can link:
 ```sh
 build/x86_64-unknown-linux-gnu/stage1/bin/rustc --edition=2024 \
     --target alpha-unknown-linux-gnu --crate-type=lib --emit=obj \
-    -Cllvm-args=-mieee -O add.rs
+    -O add.rs
 ```
 
 ## Testing

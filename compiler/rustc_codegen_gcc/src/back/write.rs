@@ -12,7 +12,7 @@ use rustc_session::output::OutputType;
 use rustc_target::spec::SplitDebuginfo;
 
 use crate::diagnostics::CopyBitcode;
-use crate::gcc_util::add_pic_option;
+use crate::gcc_util::{add_pic_option, default_target_options};
 use crate::{GccContext, LtoMode};
 
 pub(crate) fn codegen(
@@ -150,10 +150,8 @@ pub(crate) fn codegen(
                         context.compile_to_file(OutputKind::Executable, &lto_path);
 
                         let context = Context::default();
-                        if cgcx.target_arch == "x86" || cgcx.target_arch == "x86_64" {
-                            // NOTE: it seems we need to use add_driver_option instead of
-                            // add_command_line_option here because we use the LTO frontend via gcc.
-                            context.add_driver_option("-masm=intel");
+                        for &option in default_target_options(&cgcx.target_arch) {
+                            context.add_driver_option(option);
                         }
 
                         // NOTE: these two options are needed to invoke LTO to produce an object file.
