@@ -69,7 +69,7 @@ use crate::type_of::LayoutGccExt;
 //                                      where "tmp" is a temporary unused variable
 //
 // * `out/in/inout("explicit register") var` -> translated to one or two operands as described above
-//                                              with `"r"(var)` constraint,
+//                                              with `"CC"(var)` constraint,
 //                                              and one register variable assigned to the desired register.
 
 const ATT_SYNTAX_INS: &str = ".att_syntax noprefix\n\t";
@@ -212,7 +212,10 @@ impl<'a, 'gcc, 'tcx> AsmBuilderMethods<'tcx> for Builder<'a, 'gcc, 'tcx> {
                                 if !late {
                                     bug!("input registers can only be used as lateout registers");
                                 }
-                                ("r", dummy_output_type(self.cx, reg.reg_class()))
+                                (
+                                    reg_class_to_gcc(reg.reg_class()),
+                                    dummy_output_type(self.cx, reg.reg_class()),
+                                )
                             } else {
                                 let is_target_supported = match reg.reg_class() {
                                     // `clobber_abi` clobbers spe_acc on all PowerPC targets. This
@@ -345,7 +348,7 @@ impl<'a, 'gcc, 'tcx> AsmBuilderMethods<'tcx> for Builder<'a, 'gcc, 'tcx> {
                         tmp_var.set_register_name(reg_name);
 
                         outputs.push(AsmOutOperand {
-                            constraint: "r",
+                            constraint: reg_class_to_gcc(reg.reg_class()),
                             rust_idx,
                             late,
                             readwrite: false,
@@ -373,7 +376,7 @@ impl<'a, 'gcc, 'tcx> AsmBuilderMethods<'tcx> for Builder<'a, 'gcc, 'tcx> {
                         self.llbb().add_assignment(None, reg_var, value);
 
                         inputs.push(AsmInOperand {
-                            constraint: "r".into(),
+                            constraint: reg_class_to_gcc(reg.reg_class()).into(),
                             rust_idx,
                             val: reg_var.to_rvalue(),
                         });
@@ -391,7 +394,7 @@ impl<'a, 'gcc, 'tcx> AsmBuilderMethods<'tcx> for Builder<'a, 'gcc, 'tcx> {
                         tmp_var.set_register_name(reg_name);
 
                         outputs.push(AsmOutOperand {
-                            constraint: "r",
+                            constraint: reg_class_to_gcc(reg.reg_class()),
                             rust_idx,
                             late,
                             readwrite: false,
@@ -692,6 +695,7 @@ fn explicit_reg_to_gcc(reg: InlineAsmReg) -> &'static str {
         }
         InlineAsmReg::Arm(reg) => reg.name(),
         InlineAsmReg::AArch64(reg) => reg.name(),
+        InlineAsmReg::Alpha(reg) => reg.name(),
         InlineAsmReg::M68k(reg) => reg.name(),
         InlineAsmReg::Mips(reg) => reg.name(),
         _ => unimplemented!(),
@@ -744,6 +748,8 @@ fn reg_class_to_gcc(reg_class: InlineAsmRegClass) -> &'static str {
         InlineAsmRegClass::M68k(M68kInlineAsmRegClass::reg) => "r",
         InlineAsmRegClass::M68k(M68kInlineAsmRegClass::reg_addr) => "a",
         InlineAsmRegClass::M68k(M68kInlineAsmRegClass::reg_data) => "d",
+        InlineAsmRegClass::Alpha(AlphaInlineAsmRegClass::reg) => "r",
+        InlineAsmRegClass::Alpha(AlphaInlineAsmRegClass::freg) => "f",
         InlineAsmRegClass::CSKY(CSKYInlineAsmRegClass::reg) => "r",
         InlineAsmRegClass::CSKY(CSKYInlineAsmRegClass::freg) => "f",
         InlineAsmRegClass::Mips(MipsInlineAsmRegClass::reg) => "d", // more specific than "r"
@@ -924,6 +930,8 @@ fn dummy_output_type<'gcc, 'tcx>(cx: &CodegenCx<'gcc, 'tcx>, reg: InlineAsmRegCl
         InlineAsmRegClass::M68k(M68kInlineAsmRegClass::reg) => cx.type_i32(),
         InlineAsmRegClass::M68k(M68kInlineAsmRegClass::reg_addr) => cx.type_i32(),
         InlineAsmRegClass::M68k(M68kInlineAsmRegClass::reg_data) => cx.type_i32(),
+        InlineAsmRegClass::Alpha(AlphaInlineAsmRegClass::reg) => cx.type_i64(),
+        InlineAsmRegClass::Alpha(AlphaInlineAsmRegClass::freg) => cx.type_f64(),
         InlineAsmRegClass::CSKY(CSKYInlineAsmRegClass::reg) => cx.type_i32(),
         InlineAsmRegClass::CSKY(CSKYInlineAsmRegClass::freg) => cx.type_f32(),
         InlineAsmRegClass::SpirV(SpirVInlineAsmRegClass::reg) => {
@@ -1177,6 +1185,7 @@ fn modifier_to_gcc(
         InlineAsmRegClass::Sparc(_) => None,
         InlineAsmRegClass::Msp430(_) => None,
         InlineAsmRegClass::M68k(_) => None,
+        InlineAsmRegClass::Alpha(_) => None,
         InlineAsmRegClass::CSKY(_) => None,
         InlineAsmRegClass::SpirV(SpirVInlineAsmRegClass::reg) => {
             bug!("LLVM backend does not support SPIR-V")
