@@ -21,6 +21,7 @@ pub(crate) fn codegen(
     dcx: DiagCtxtHandle<'_>,
     module: ModuleCodegen<GccContext>,
     config: &ModuleConfig,
+    lto_cpu_option: Option<&str>,
 ) -> CompiledModule {
     let _timer = prof.generic_activity_with_arg("GCC_module_codegen", &*module.name);
     {
@@ -154,6 +155,9 @@ pub(crate) fn codegen(
                             context.add_driver_option(option);
                         }
 
+                        if let Some(option) = lto_cpu_option {
+                            context.add_driver_option(option);
+                        }
                         // NOTE: these two options are needed to invoke LTO to produce an object file.
                         // We need to initiate a second compilation because the arguments "-x lto"
                         // needs to be at the very beginning.
